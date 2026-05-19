@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Departments – SmartCare Hospital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+</head>
+<body class="h-full">
+<script src="utils.js"></script>
+<script src="layout.js"></script>
+<script>
+requireAuth();
+const content = `
+<div class="space-y-4">
+  <div class="flex justify-end">
+    <button onclick="openModal('deptModal')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+      <span>+</span> Add Department
+    </button>
+  </div>
+  <div id="deptGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="col-span-full text-center py-10 text-gray-400">Loading...</div>
+  </div>
+</div>
+
+<!-- Department Modal -->
+<div id="deptModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700">
+      <h2 class="text-base font-semibold text-gray-800 dark:text-white" id="modalTitle">Add Department</h2>
+      <button onclick="closeModal('deptModal')" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <form id="deptForm" class="px-6 py-4 space-y-4">
+      <input type="hidden" id="deptId" />
+      <div>
+        <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Department Name *</label>
+        <input type="text" id="dName" required class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Description</label>
+        <textarea id="dDesc" rows="3" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeModal('deptModal')" class="flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition">Cancel</button>
+        <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Save</button>
+      </div>
+    </form>
+  </div>
+</div>`;
+
+injectLayout('Departments', content);
+
+const icons = ['🫀','🧠','🦴','👶','🚨','🔬','💊','🏥','🩺','💉'];
+
+const loadDepts = async () => {
+  const data = await apiFetch('/departments');
+  const grid = document.getElementById('deptGrid');
+  if (!data || !data.length) { grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400">No departments found.</div>'; return; }
+  grid.innerHTML = data.map((d, i) => `
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700 hover:shadow-md transition-shadow">
+      <div class="flex items-start justify-between mb-3">
+        <div class="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 rounded-xl flex items-center justify-center text-2xl">${icons[i % icons.length]}</div>
+        <div class="flex gap-2">
+          <button onclick="editDept(${JSON.stringify(d).replace(/"/g,'&quot;')})" class="text-xs px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-100 transition">Edit</button>
+          <button onclick="deleteDept(${d.department_id},'${d.department_name}')" class="text-xs px-2.5 py-1 rounded bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 transition">Delete</button>
+        </div>
+      </div>
+      <h3 class="font-semibold text-gray-800 dark:text-white">${d.department_name}</h3>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">${d.description || 'No description'}</p>
+      <div class="mt-3 pt-3 border-t border-gray-100 dark:border-slate-700">
+        <span class="text-xs text-gray-500">🩺 ${d.doctor_count} doctor${d.doctor_count !== 1 ? 's' : ''}</span>
+      </div>
+    </div>`).join('');
+};
+
+const editDept = (d) => {
+  document.getElementById('modalTitle').textContent = 'Edit Department';
+  document.getElementById('deptId').value = d.department_id;
+  document.getElementById('dName').value = d.department_name;
+  document.getElementById('dDesc').value = d.description || '';
+  openModal('deptModal');
+};
+
+const deleteDept = async (id, name) => {
+  if (!confirm(`Delete department "${name}"?`)) return;
+  const res = await apiFetch(`/departments/${id}`, { method: 'DELETE' });
+  if (res) { toast('Department deleted.'); loadDepts(); }
+};
+
+document.getElementById('deptForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('deptId').value;
+  const body = { department_name: document.getElementById('dName').value, description: document.getElementById('dDesc').value };
+  const res = await apiFetch(id ? `/departments/${id}` : '/departments', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+  if (res) { toast(id ? 'Department updated.' : 'Department added.'); closeModal('deptModal'); document.getElementById('deptForm').reset(); document.getElementById('deptId').value = ''; document.getElementById('modalTitle').textContent = 'Add Department'; loadDepts(); }
+});
+
+loadDepts();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users – SmartCare Hospital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+</head>
+<body class="h-full">
+<script src="utils.js"></script>
+<script src="layout.js"></script>
+<script>
+requireAuth();
+const content = `
+<div class="space-y-4">
+  <div class="flex justify-end">
+    <button onclick="openModal('userModal')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+      <span>+</span> Add User
+    </button>
+  </div>
+  <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 dark:bg-slate-700/50">
+          <tr>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">#</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Name</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden md:table-cell">Email</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Role</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden lg:table-cell">Status</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden lg:table-cell">Created</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="usersTable" class="divide-y divide-gray-100 dark:divide-slate-700"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- User Modal -->
+<div id="userModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700">
+      <h2 class="text-base font-semibold text-gray-800 dark:text-white" id="modalTitle">Add User</h2>
+      <button onclick="closeModal('userModal')" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <form id="userForm" class="px-6 py-4 space-y-4">
+      <input type="hidden" id="userId" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Full Name *</label>
+          <input type="text" id="uName" required class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Email *</label>
+          <input type="email" id="uEmail" required class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Role</label>
+          <select id="uRole" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="receptionist">Receptionist</option>
+            <option value="doctor">Doctor</option>
+            <option value="pharmacist">Pharmacist</option>
+            <option value="accountant">Accountant</option>
+            <option value="lab_technician">Lab Technician</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password <span id="pwdHint" class="text-gray-400">(leave blank to keep)</span></label>
+          <input type="password" id="uPwd" placeholder="Min 6 characters" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Status</label>
+          <select id="uActive" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="1">Active</option><option value="0">Inactive</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeModal('userModal')" class="flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition">Cancel</button>
+        <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Save User</button>
+      </div>
+    </form>
+  </div>
+</div>`;
+
+injectLayout('User Management', content);
+
+const roleColors = { admin: 'bg-purple-100 text-purple-700', doctor: 'bg-blue-100 text-blue-700', receptionist: 'bg-green-100 text-green-700', pharmacist: 'bg-yellow-100 text-yellow-700', accountant: 'bg-orange-100 text-orange-700', lab_technician: 'bg-pink-100 text-pink-700' };
+
+const loadUsers = async () => {
+  const tbody = document.getElementById('usersTable');
+  showLoading(tbody);
+  const data = await apiFetch('/users');
+  if (!data) return;
+  if (!data.length) { showEmpty(tbody); return; }
+  tbody.innerHTML = data.map((u, i) => `
+    <tr class="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+      <td class="px-4 py-3 text-gray-500 dark:text-gray-400">${i+1}</td>
+      <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="w-7 h-7 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center text-blue-600 text-xs font-bold">${u.full_name[0]}</div><span class="font-medium text-gray-800 dark:text-white">${u.full_name}</span></div></td>
+      <td class="px-4 py-3 text-gray-600 dark:text-gray-400 hidden md:table-cell">${u.email}</td>
+      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium capitalize ${roleColors[u.role] || 'bg-gray-100 text-gray-600'}">${u.role.replace('_',' ')}</span></td>
+      <td class="px-4 py-3 hidden lg:table-cell">${u.is_active ? '<span class="px-2 py-0.5 bg-green-50 text-green-600 rounded-full text-xs">Active</span>' : '<span class="px-2 py-0.5 bg-red-50 text-red-600 rounded-full text-xs">Inactive</span>'}</td>
+      <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs hidden lg:table-cell">${formatDate(u.created_at)}</td>
+      <td class="px-4 py-3">
+        <div class="flex gap-2">
+          <button onclick="editUser(${JSON.stringify(u).replace(/"/g,'&quot;')})" class="text-xs px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-100 transition">Edit</button>
+          <button onclick="deleteUser(${u.user_id},'${u.full_name}')" class="text-xs px-2.5 py-1 rounded bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 transition">Delete</button>
+        </div>
+      </td>
+    </tr>`).join('');
+};
+
+const editUser = (u) => {
+  document.getElementById('modalTitle').textContent = 'Edit User';
+  document.getElementById('userId').value = u.user_id;
+  document.getElementById('uName').value = u.full_name;
+  document.getElementById('uEmail').value = u.email;
+  document.getElementById('uRole').value = u.role;
+  document.getElementById('uActive').value = u.is_active;
+  document.getElementById('uPwd').value = '';
+  document.getElementById('pwdHint').classList.remove('hidden');
+  openModal('userModal');
+};
+
+const deleteUser = async (id, name) => {
+  if (!confirm(`Delete user "${name}"?`)) return;
+  const res = await apiFetch(`/users/${id}`, { method: 'DELETE' });
+  if (res) { toast('User deleted.'); loadUsers(); }
+};
+
+document.getElementById('userForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('userId').value;
+  const pwd = document.getElementById('uPwd').value;
+  if (!id && !pwd) { toast('Password required for new users.', 'error'); return; }
+  const body = { full_name: document.getElementById('uName').value, email: document.getElementById('uEmail').value, role: document.getElementById('uRole').value, is_active: document.getElementById('uActive').value };
+  if (pwd) body.password = pwd;
+  const res = await apiFetch(id ? `/users/${id}` : '/users', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+  if (res) { toast(id ? 'User updated.' : 'User created.'); closeModal('userModal'); document.getElementById('userForm').reset(); document.getElementById('userId').value = ''; document.getElementById('modalTitle').textContent = 'Add User'; loadUsers(); }
+});
+
+loadUsers();
+</script>
+</body>
+</html>

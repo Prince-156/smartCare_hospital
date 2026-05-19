@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctors – SmartCare Hospital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+</head>
+<body class="h-full">
+<script src="utils.js"></script>
+<script src="layout.js"></script>
+<script>
+requireAuth();
+const content = `
+<div class="space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="relative flex-1 max-w-sm">
+      <input type="text" id="searchInput" placeholder="Search doctors..." onInput="debounceSearch()" class="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white" />
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+    </div>
+    <button onclick="openModal('doctorModal')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+      <span>+</span> Add Doctor
+    </button>
+  </div>
+  <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 dark:bg-slate-700/50">
+          <tr>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">#</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Name</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden md:table-cell">Specialization</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden md:table-cell">Department</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase hidden lg:table-cell">Phone</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Status</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="doctorsTable" class="divide-y divide-gray-100 dark:divide-slate-700"></tbody>
+      </table>
+    </div>
+    <div class="px-4 py-3 border-t border-gray-100 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3" id="pagination"></div>
+  </div>
+</div>
+
+<!-- Doctor Modal -->
+<div id="doctorModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700">
+      <h2 class="text-base font-semibold text-gray-800 dark:text-white" id="modalTitle">Add Doctor</h2>
+      <button onclick="closeModal('doctorModal')" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+    </div>
+    <form id="doctorForm" class="px-6 py-4 space-y-4">
+      <input type="hidden" id="doctorId" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Full Name *</label>
+          <input type="text" id="dName" required class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Specialization</label>
+          <input type="text" id="dSpec" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Department</label>
+          <select id="dDept" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Select Department</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Phone</label>
+          <input type="tel" id="dPhone" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Email</label>
+          <input type="email" id="dEmail" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Available</label>
+          <select id="dAvail" class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="1">Yes</option><option value="0">No</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeModal('doctorModal')" class="flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition">Cancel</button>
+        <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Save Doctor</button>
+      </div>
+    </form>
+  </div>
+</div>`;
+
+injectLayout('Doctors', content);
+
+let currentPage = 1, searchTerm = '', searchTimer;
+const debounceSearch = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { searchTerm = document.getElementById('searchInput').value; currentPage = 1; loadDoctors(); }, 400); };
+
+const loadDepartments = async () => {
+  const data = await apiFetch('/departments');
+  const sel = document.getElementById('dDept');
+  (data || []).forEach(d => { const o = document.createElement('option'); o.value = d.department_id; o.textContent = d.department_name; sel.appendChild(o); });
+};
+
+const loadDoctors = async () => {
+  const tbody = document.getElementById('doctorsTable');
+  showLoading(tbody);
+  const data = await apiFetch(`/doctors?search=${encodeURIComponent(searchTerm)}&page=${currentPage}&limit=10`);
+  if (!data) return;
+  if (!data.data.length) { showEmpty(tbody); document.getElementById('pagination').innerHTML = ''; return; }
+  tbody.innerHTML = data.data.map((d, i) => `
+    <tr class="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+      <td class="px-4 py-3 text-gray-500 dark:text-gray-400">${(currentPage-1)*10+i+1}</td>
+      <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="w-7 h-7 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center text-green-600 text-xs font-bold">${d.full_name[0]}</div><span class="font-medium text-gray-800 dark:text-white">${d.full_name}</span></div></td>
+      <td class="px-4 py-3 text-gray-600 dark:text-gray-400 hidden md:table-cell">${d.specialization || '-'}</td>
+      <td class="px-4 py-3 text-gray-600 dark:text-gray-400 hidden md:table-cell">${d.department_name || '-'}</td>
+      <td class="px-4 py-3 text-gray-600 dark:text-gray-400 hidden lg:table-cell">${d.phone || '-'}</td>
+      <td class="px-4 py-3">${d.is_available ? '<span class="px-2 py-0.5 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-full text-xs font-medium">Available</span>' : '<span class="px-2 py-0.5 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-full text-xs font-medium">Unavailable</span>'}</td>
+      <td class="px-4 py-3">
+        <div class="flex gap-2">
+          <button onclick="editDoctor(${JSON.stringify(d).replace(/"/g,'&quot;')})" class="text-xs px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-100 transition">Edit</button>
+          <button onclick="deleteDoctor(${d.doctor_id},'${d.full_name}')" class="text-xs px-2.5 py-1 rounded bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 transition">Delete</button>
+        </div>
+      </td>
+    </tr>`).join('');
+  renderPagination(document.getElementById('pagination'), data.total, currentPage, 10, `(p) => { currentPage = p; loadDoctors(); }`);
+};
+
+const editDoctor = (d) => {
+  document.getElementById('modalTitle').textContent = 'Edit Doctor';
+  document.getElementById('doctorId').value = d.doctor_id;
+  document.getElementById('dName').value = d.full_name;
+  document.getElementById('dSpec').value = d.specialization || '';
+  document.getElementById('dDept').value = d.department_id || '';
+  document.getElementById('dPhone').value = d.phone || '';
+  document.getElementById('dEmail').value = d.email || '';
+  document.getElementById('dAvail').value = d.is_available;
+  openModal('doctorModal');
+};
+
+const deleteDoctor = async (id, name) => {
+  if (!confirm(`Delete doctor "${name}"?`)) return;
+  const res = await apiFetch(`/doctors/${id}`, { method: 'DELETE' });
+  if (res) { toast('Doctor deleted.'); loadDoctors(); }
+};
+
+document.getElementById('doctorForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('doctorId').value;
+  const body = { full_name: document.getElementById('dName').value, specialization: document.getElementById('dSpec').value, department_id: document.getElementById('dDept').value || null, phone: document.getElementById('dPhone').value, email: document.getElementById('dEmail').value, is_available: document.getElementById('dAvail').value };
+  const res = await apiFetch(id ? `/doctors/${id}` : '/doctors', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+  if (res) { toast(id ? 'Doctor updated.' : 'Doctor added.'); closeModal('doctorModal'); document.getElementById('doctorForm').reset(); document.getElementById('doctorId').value = ''; document.getElementById('modalTitle').textContent = 'Add Doctor'; loadDoctors(); }
+});
+
+loadDepartments();
+loadDoctors();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard – SmartCare Hospital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="h-full">
+<script src="utils.js"></script>
+<script src="layout.js"></script>
+<script>
+requireAuth();
+const content = `
+<div class="space-y-6">
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-2xl">👤</span>
+        <span class="text-xs font-medium text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">Total</span>
+      </div>
+      <p class="text-2xl font-bold text-gray-800 dark:text-white" id="stat-patients">—</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Total Patients</p>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-2xl">🩺</span>
+        <span class="text-xs font-medium text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">Active</span>
+      </div>
+      <p class="text-2xl font-bold text-gray-800 dark:text-white" id="stat-doctors">—</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Total Doctors</p>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-2xl">📅</span>
+        <span class="text-xs font-medium text-purple-600 bg-purple-50 dark:bg-purple-900/30 px-2 py-0.5 rounded-full">Today</span>
+      </div>
+      <p class="text-2xl font-bold text-gray-800 dark:text-white" id="stat-appointments">—</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Today's Appointments</p>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-2xl">💰</span>
+        <span class="text-xs font-medium text-yellow-600 bg-yellow-50 dark:bg-yellow-900/30 px-2 py-0.5 rounded-full">Month</span>
+      </div>
+      <p class="text-2xl font-bold text-gray-800 dark:text-white" id="stat-revenue">—</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Monthly Revenue</p>
+    </div>
+  </div>
+
+  <!-- Secondary Stats -->
+  <div class="grid grid-cols-2 gap-4">
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700 flex items-center gap-4">
+      <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-xl flex items-center justify-center text-2xl">🛏</div>
+      <div><p class="text-xl font-bold text-gray-800 dark:text-white" id="stat-admissions">—</p><p class="text-xs text-gray-500">Active Admissions</p></div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700 flex items-center gap-4">
+      <div class="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-xl flex items-center justify-center text-2xl">🧾</div>
+      <div><p class="text-xl font-bold text-gray-800 dark:text-white" id="stat-unpaid">—</p><p class="text-xs text-gray-500">Unpaid Bills</p></div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Monthly Revenue (${new Date().getFullYear()})</h3>
+      <canvas id="revenueChart" height="200"></canvas>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Appointment Status</h3>
+      <canvas id="apptChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom Row -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Upcoming Appointments -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">Upcoming Appointments</h3>
+      <div id="upcomingList" class="space-y-3 text-sm text-gray-500">Loading...</div>
+    </div>
+    <!-- Low Stock Alerts -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+      <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">⚠️ Low Stock Alerts</h3>
+      <div id="lowStockList" class="space-y-3 text-sm text-gray-500">Loading...</div>
+    </div>
+  </div>
+</div>`;
+
+injectLayout('Dashboard', content);
+
+async function loadDashboard() {
+  const data = await apiFetch('/reports/dashboard');
+  if (!data) return;
+  document.getElementById('stat-patients').textContent = data.total_patients;
+  document.getElementById('stat-doctors').textContent = data.total_doctors;
+  document.getElementById('stat-appointments').textContent = data.total_appointments;
+  document.getElementById('stat-revenue').textContent = formatCurrency(data.total_revenue);
+  document.getElementById('stat-admissions').textContent = data.active_admissions;
+  document.getElementById('stat-unpaid').textContent = data.unpaid_bills;
+
+  // Upcoming
+  const upEl = document.getElementById('upcomingList');
+  upEl.innerHTML = data.upcoming.length ? data.upcoming.map(a => `
+    <div class="flex items-center justify-between py-2 border-b border-gray-100 dark:border-slate-700 last:border-0">
+      <div><p class="font-medium text-gray-800 dark:text-white">${a.patient_name}</p><p class="text-xs text-gray-400">Dr. ${a.doctor_name}</p></div>
+      <span class="text-xs text-gray-500">${formatDateTime(a.appointment_date)}</span>
+    </div>`).join('') : '<p class="text-gray-400 text-center py-4">No upcoming appointments</p>';
+
+  // Low stock
+  const lsEl = document.getElementById('lowStockList');
+  lsEl.innerHTML = data.low_stock.length ? data.low_stock.map(m => `
+    <div class="flex items-center justify-between py-2 border-b border-gray-100 dark:border-slate-700 last:border-0">
+      <span class="font-medium text-gray-800 dark:text-white">💊 ${m.medicine_name}</span>
+      <span class="text-xs font-semibold text-red-600 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">${m.quantity} left</span>
+    </div>`).join('') : '<p class="text-gray-400 text-center py-4">All medicines well stocked ✓</p>';
+
+  // Revenue Chart
+  const rev = await apiFetch('/reports/monthly-revenue');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const revData = Array(12).fill(0);
+  (rev || []).forEach(r => { revData[r.month - 1] = parseFloat(r.revenue); });
+  new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: { labels: months, datasets: [{ label: 'Revenue ($)', data: revData, backgroundColor: 'rgba(59,130,246,0.7)', borderRadius: 6 }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  // Appointment Chart
+  const appt = await apiFetch('/reports/appointment-stats');
+  const apptLabels = (appt || []).map(a => a.status);
+  const apptData = (appt || []).map(a => a.count);
+  new Chart(document.getElementById('apptChart'), {
+    type: 'doughnut',
+    data: { labels: apptLabels, datasets: [{ data: apptData, backgroundColor: ['#3b82f6','#22c55e','#ef4444','#f59e0b'] }] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+loadDashboard();
+</script>
+</body>
+</html>
